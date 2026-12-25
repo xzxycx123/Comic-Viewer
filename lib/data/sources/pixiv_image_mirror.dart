@@ -19,7 +19,10 @@ class PixivMirrorRoute {
 }
 
 class PixivImageMirror {
-  PixivImageMirror(this._api);
+  PixivImageMirror(this._api, {this.thumbnailLimit = 8})
+      : assert(thumbnailLimit > 0);
+
+  final int thumbnailLimit;
 
   static const officialHost = 'i.pximg.net';
   static const viewerHost = 'api.pxve.cc';
@@ -57,7 +60,7 @@ class PixivImageMirror {
     CancelToken? parent,
   ) async {
     if (parent?.cancelError case final error?) throw error;
-    if (_activeThumbnails >= 8) {
+    if (_activeThumbnails >= thumbnailLimit) {
       final turn = Completer<void>();
       _thumbnailQueue.addLast(turn);
       unawaited(parent?.whenCancel.then((error) {
@@ -111,6 +114,7 @@ class PixivImageMirror {
   Future<Uint8List> load(
     Uri canonical, {
     required String preferredHost,
+    bool preferOfficial = false,
     bool mirrorsOnly = false,
     CancelToken? cancelToken,
   }) async {
@@ -118,12 +122,13 @@ class PixivImageMirror {
     // Short links serve full originals, even for a grid tile.
     final hosts = <String>{
       if (!mirrorsOnly) preferredHost,
+      if (!mirrorsOnly && preferOfficial) officialHost,
       if (mirrorsOnly || preferredHost != officialHost)
         if (thumbnail) ...[
           viewerHost,
+          if (!mirrorsOnly) officialHost,
           'i.pixiv.nl',
           'i.pixiv.re',
-          if (!mirrorsOnly) officialHost,
         ] else if (mirrorsOnly) ...[
           'i.pixiv.re',
           'pixiv.nl',
@@ -146,7 +151,7 @@ class PixivImageMirror {
         .toList();
     final candidates = [
       ...ready,
-      if (ready.length < 2) ...order.where((r) => !ready.contains(r)),
+      ...order.where((r) => !ready.contains(r)),
     ];
     return thumbnail
         ? _thumbnail(canonical, candidates, cancelToken)

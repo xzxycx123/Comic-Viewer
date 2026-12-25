@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
@@ -35,11 +36,15 @@ class CoverImage extends ConsumerWidget {
         child: !ready && !(api is JmApiClient && api.canLoadCovers)
             ? const _CoverPlaceholder()
             : Image(
-                image: CachedNetworkImageProvider(
-                  api.coverUrl(albumId),
-                  // /setting 会轮换图床，列表、详情和下次启动共享封面。
-                  cacheKey: 'jm-cover-$albumId',
-                  headers: api.imageHeaders,
+                image: ResizeImage.resizeIfNeeded(
+                  AppConfig.lowEnd ? 360 : null,
+                  null,
+                  CachedNetworkImageProvider(
+                    api.coverUrl(albumId),
+                    // /setting 会轮换图床，列表、详情和下次启动共享封面。
+                    cacheKey: 'jm-cover-$albumId',
+                    headers: api.imageHeaders,
+                  ),
                 ),
                 fit: fit,
                 gaplessPlayback: true,

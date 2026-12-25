@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +11,7 @@ import '../../core/icons/app_images.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/ui/app_toast.dart';
+import '../../core/ui/cover_transition.dart';
 import '../../core/ui/glass/app_glass.dart';
 import '../../data/models/jm_album_detail.dart';
 import '../../data/models/jm_album_summary.dart';
@@ -45,9 +45,20 @@ class AlbumPage extends ConsumerWidget {
 
     return detail.when(
       skipLoadingOnRefresh: false,
-      loading: () => _AlbumScaffold(
-        albumId: albumId,
+      loading: () => DetailCoverHeader.loading(
+        context,
+        expandedHeight: 260,
+        leading: AppIconButton(
+          tooltip: '返回',
+          icon: const SvgIcon(AppIcons.back, size: 22),
+          onPressed: () => context.pop(),
+        ),
+        title: _AlbumIdBadge(albumId: albumId),
         body: const Center(child: MascotLoading(label: '正在加载详情')),
+        fallback: _AlbumScaffold(
+          albumId: albumId,
+          body: const Center(child: MascotLoading(label: '正在加载详情')),
+        ),
       ),
       error: (error, stackTrace) => _AlbumScaffold(
         albumId: albumId,
@@ -65,7 +76,7 @@ class AlbumPage extends ConsumerWidget {
           },
         ),
       ),
-      data: (album) => _AlbumContent(album: album),
+      data: (album) => DetailCascade(child: _AlbumContent(album: album)),
     );
   }
 }
@@ -309,7 +320,15 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
                   flexibleSpace: Stack(
                     fit: StackFit.expand,
                     children: <Widget>[
-                      FlexibleSpaceBar(background: _CoverHeader(album: album)),
+                      FlexibleSpaceBar(
+                        background: DetailCoverHeader(
+                          blur: 28,
+                          background: CoverImage(albumId: album.id, radius: 0),
+                          cover: CoverImage(albumId: album.id, radius: 0),
+                          title: album.displayTitle,
+                          author: _AuthorLine(album: album),
+                        ),
+                      ),
                       if (context.isLiquidGlass)
                         const Positioned(
                           top: 0,
@@ -320,25 +339,42 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
                     ],
                   ),
                 ),
-                SliverToBoxAdapter(child: _InfoSection(album: album)),
-                SliverToBoxAdapter(child: _InteractionBar(album: album)),
                 SliverToBoxAdapter(
-                  child: SectionHeader(
-                    title: album.isSingleChapter ? '单行本' : '章节',
+                  child: DetailStep(
+                    index: 0,
+                    child: _InfoSection(album: album),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: DetailStep(
+                    index: 1,
+                    child: _InteractionBar(album: album),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: DetailStep(
+                    index: 2,
+                    child: SectionHeader(
+                      title: album.isSingleChapter ? '单行本' : '章节',
+                    ),
                   ),
                 ),
                 SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, itemIndex) {
                       if (hasHiddenChapters && itemIndex == previewEdgeCount) {
-                        return Center(
-                          child: AppButton.text(
-                            label: '展开全部章节',
-                            semanticLabel: '展开全部章节',
-                            leadingIcon: const SvgIcon(AppIcons.list, size: 18),
-                            onPressed: _showChapters,
-                            height: 44,
-                            solid: true,
+                        return DetailStep(
+                          index: 3 + itemIndex,
+                          child: Center(
+                            child: AppButton.text(
+                              label: '展开全部章节',
+                              semanticLabel: '展开全部章节',
+                              leadingIcon:
+                                  const SvgIcon(AppIcons.list, size: 18),
+                              onPressed: _showChapters,
+                              height: 44,
+                              solid: true,
+                            ),
                           ),
                         );
                       }
@@ -346,21 +382,27 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
                           hasHiddenChapters && itemIndex > previewEdgeCount
                               ? chapterCount - (chapterItemCount - itemIndex)
                               : itemIndex;
-                      return _chapterTile(
-                        album,
-                        chapterIndex,
-                        onSelected: (chapter, page) =>
-                            _openReader(context, chapter, page: page),
+                      return DetailStep(
+                        index: 3 + itemIndex,
+                        child: _chapterTile(
+                          album,
+                          chapterIndex,
+                          onSelected: (chapter, page) =>
+                              _openReader(context, chapter, page: page),
+                        ),
                       );
                     },
                     childCount: chapterItemCount,
                   ),
                 ),
                 SliverToBoxAdapter(
-                  child: CommentSection(
-                    albumId: album.id,
-                    totalHint: album.commentTotal,
-                    bottomReached: _commentsBottomReached,
+                  child: DetailStep(
+                    index: 3 + chapterItemCount,
+                    child: CommentSection(
+                      albumId: album.id,
+                      totalHint: album.commentTotal,
+                      bottomReached: _commentsBottomReached,
+                    ),
                   ),
                 ),
                 if (album.related.isNotEmpty) ...<Widget>[
@@ -383,10 +425,7 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
                           final related = album.related[index];
-                          return AlbumCard(
-                            album: related,
-                            onTap: () => context.push('/album/${related.id}'),
-                          );
+                          return AlbumCard(album: related);
                         },
                         childCount: album.related.length.clamp(0, 6).toInt(),
                       ),
@@ -399,46 +438,52 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
           ),
         ],
       ),
-      bottomNavigationBar: ColoredBox(
-        color: scheme.surface,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: AppButton(
-                    height: 48,
-                    cornerRadius: AppColors.radiusPill,
-                    onPressed: () =>
-                        _openReader(context, primaryChapter, page: resumePage),
-                    leadingIcon: const SvgIcon(AppIcons.play, size: 18),
-                    label: ctaLabel,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                SizedBox(
-                  width: 108,
-                  child: AppButton.secondary(
-                    height: 48,
-                    cornerRadius: AppColors.radiusPill,
-                    onPressed: () => _download(context, ref),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        SvgIcon(
-                          AppIcons.download,
-                          size: 18,
-                          color: scheme.onSurface,
-                        ),
-                        const SizedBox(width: 6),
-                        const Text('下载'),
-                      ],
+      bottomNavigationBar: DetailStep(
+        index: 3,
+        child: ColoredBox(
+          color: scheme.surface,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: AppButton(
+                      height: 48,
+                      cornerRadius: AppColors.radiusPill,
+                      onPressed: () => _openReader(
+                        context,
+                        primaryChapter,
+                        page: resumePage,
+                      ),
+                      leadingIcon: const SvgIcon(AppIcons.play, size: 18),
+                      label: ctaLabel,
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  SizedBox(
+                    width: 108,
+                    child: AppButton.secondary(
+                      height: 48,
+                      cornerRadius: AppColors.radiusPill,
+                      onPressed: () => _download(context, ref),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          SvgIcon(
+                            AppIcons.download,
+                            size: 18,
+                            color: scheme.onSurface,
+                          ),
+                          const SizedBox(width: 6),
+                          const Text('下载'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -574,67 +619,6 @@ class _InteractionBar extends ConsumerWidget {
   }
 }
 
-class _CoverHeader extends StatelessWidget {
-  const _CoverHeader({required this.album});
-
-  final JmAlbumDetail album;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        ImageFiltered(
-          imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-          child: CoverImage(albumId: album.id, radius: 0, fit: BoxFit.cover),
-        ),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: <Color>[Color(0x66000000), Color(0xEE000000)],
-              stops: <double>[0.0, 1.0],
-            ),
-          ),
-        ),
-        Positioned(
-          left: 16,
-          right: 16,
-          bottom: 16,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: <Widget>[
-              SizedBox(
-                width: 96,
-                height: 128,
-                child: CoverImage(albumId: album.id, radius: 12),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      album.displayTitle,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.title.copyWith(color: Colors.white),
-                    ),
-                    const SizedBox(height: 6),
-                    _AuthorLine(album: album),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// 封面上的作者行：作者可搜时点一下就去关键词搜索该作者。
 class _AuthorLine extends StatelessWidget {
   const _AuthorLine({required this.album});
@@ -731,7 +715,7 @@ class _InfoSection extends StatelessWidget {
               }).toList(growable: false),
             ),
           if (album.tags.isNotEmpty) const SizedBox(height: 14),
-          StatRow(items: stats),
+          DetailTrace(child: StatRow(items: stats)),
           if (album.description.trim().isNotEmpty) ...<Widget>[
             const SizedBox(height: 14),
             Text(

@@ -16,7 +16,6 @@ import '../search_providers.dart';
 class ResultGrid extends StatelessWidget {
   const ResultGrid({
     required this.items,
-    required this.onTap,
     super.key,
     this.onLoadMore,
     this.loadingMore = false,
@@ -25,7 +24,6 @@ class ResultGrid extends StatelessWidget {
   });
 
   final List<JmAlbumSummary> items;
-  final ValueChanged<JmAlbumSummary> onTap;
   final VoidCallback? onLoadMore;
   final bool loadingMore;
   final String? error;
@@ -63,7 +61,6 @@ class ResultGrid extends StatelessWidget {
                     key: ValueKey(album.id),
                     album: album,
                     caption: _SearchCaption(album: album),
-                    onTap: () => onTap(album),
                   );
                 },
                 childCount: items.length,

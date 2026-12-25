@@ -1,7 +1,7 @@
 name: jm_comic
 description: Comic Viewer，浏览、收藏和离线阅读漫画。
 publish_to: 'none'
-version: 1.0.0+19
+version: 1.0.1+20
 
 environment:
   sdk: ^3.5.0

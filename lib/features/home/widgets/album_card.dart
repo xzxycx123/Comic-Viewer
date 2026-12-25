@@ -4,6 +4,7 @@ import '../../../core/icons/app_icons.dart';
 import '../../../core/icons/app_images.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/ui/cover_transition.dart';
 import '../../../core/ui/glass/app_glass.dart';
 import '../../../core/utils/logger.dart';
 import '../../../data/models/jm_album_summary.dart';
@@ -43,12 +44,20 @@ class AlbumCard extends StatelessWidget {
   final VoidCallback? onLongPress;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => CoverLink(
+        location: '/album/${album.id}',
+        image: CoverImage(albumId: album.id, radius: 0),
+        title: album.displayTitle,
+        author: album.displayAuthor,
+        builder: _buildCard,
+      );
+
+  Widget _buildCard(Widget image, VoidCallback open) {
     final isRail = layout == AlbumCardLayout.rail;
     final cover = Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        CoverImage(albumId: album.id),
+        image,
         // 左上角：分类名（`同人` / `單本` …）。作品标签不在这里，画在作者名下面。
         if (album.cardCategory != null)
           Positioned(
@@ -97,7 +106,7 @@ class AlbumCard extends StatelessWidget {
         child: InkWell(
           onTap: () {
             Log.d('打开车号 ${album.id}');
-            onTap?.call();
+            (onTap ?? open)();
           },
           onLongPress: onLongPress,
           borderRadius: BorderRadius.circular(AppColors.radiusCard),

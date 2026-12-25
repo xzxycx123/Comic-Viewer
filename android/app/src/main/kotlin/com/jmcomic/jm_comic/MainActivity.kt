@@ -1,4 +1,5 @@
 package com.jmcomic.jm_comic
+import android.app.ActivityManager
 import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
@@ -151,6 +152,12 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, appChannelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "isLowEndDevice" -> {
+                        val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+                        val memory = ActivityManager.MemoryInfo()
+                        manager.getMemoryInfo(memory)
+                        result.success(manager.isLowRamDevice || memory.totalMem <= 4L * 1024 * 1024 * 1024)
+                    }
                     "versionName" -> {
                         try {
                             val info = packageManager.getPackageInfo(packageName, 0)

@@ -80,10 +80,8 @@ abstract final class AppTheme {
         builders: {
           for (final platform in TargetPlatform.values)
             platform: interfaceStyle == AppInterfaceStyle.liquidGlass
-                ? const GlassPageTransitionsBuilder(
-                    transitionCornerRadius:
-                        GlassDefaults.pageTransitionCornerRadius,
-                  )
+                // Full-screen routes must cover the canvas even mid-transition.
+                ? const GlassPageTransitionsBuilder(transitionCornerRadius: 0)
                 : const FadeForwardsPageTransitionsBuilder(),
         },
       ),

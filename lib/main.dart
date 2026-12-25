@@ -5,17 +5,24 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'core/config/app_config.dart';
 import 'core/di/providers.dart';
 import 'core/network/dio_factory.dart';
 import 'data/local/download_store.dart';
 import 'data/local/favorites_store.dart';
 import 'data/local/hive_init.dart';
+import 'data/sources/app_platform_channel.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  final lowEnd = AppPlatformChannel().isLowEndDevice();
   await LiquidGlassWidgets.initialize();
   await HiveInit.initialize();
+  AppConfig.lowEnd = await lowEnd;
+  if (AppConfig.lowEnd) {
+    PaintingBinding.instance.imageCache.maximumSizeBytes = 48 * 1024 * 1024;
+  }
 
   // 老版本 `jm_favorites = {ids:[…]}` 迁移成 per-album 记录（幂等）。
   final favoritesStore = FavoritesStore(

@@ -6,11 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:jm_comic/core/di/providers.dart';
 import 'package:jm_comic/core/theme/app_theme.dart';
+import 'package:jm_comic/core/ui/cover_transition.dart';
 import 'package:jm_comic/core/ui/glass/app_glass.dart';
 import 'package:jm_comic/data/local/progress_store.dart';
 import 'package:jm_comic/data/local/settings_store.dart';
 import 'package:jm_comic/data/models/download_record.dart';
 import 'package:jm_comic/data/models/jm_album_detail.dart';
+import 'package:jm_comic/data/models/jm_album_summary.dart';
 import 'package:jm_comic/data/models/jm_chapter.dart';
 import 'package:jm_comic/data/models/jm_comment.dart';
 import 'package:jm_comic/data/repositories/download_repository.dart';
@@ -19,6 +21,7 @@ import 'package:jm_comic/features/album/album_page.dart';
 import 'package:jm_comic/features/album/album_providers.dart';
 import 'package:jm_comic/features/album/widgets/chapter_tile.dart';
 import 'package:jm_comic/features/album/widgets/comment_section.dart';
+import 'package:jm_comic/features/home/widgets/album_card.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../helpers/fixtures.dart';
@@ -84,6 +87,93 @@ void main() {
     _commentsState = const AlbumCommentsState();
     _searchUri = null;
     _readerUri = null;
+  });
+
+  testWidgets('同一作品出现两次时从点中的封面起飞，异步详情接续并原路返回', (tester) async {
+    final detail = Completer<JmAlbumDetail>();
+    const album = JmAlbumSummary(id: '100', title: '列表标题');
+    const card = SizedBox(width: 160, child: AlbumCard(album: album));
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, __) => const Scaffold(
+            body: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [card, card],
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/album/:id',
+          pageBuilder: (_, state) => coverDetailPage(
+            state,
+            const AlbumPage(albumId: '100'),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          jmApiProvider.overrideWithValue(FakeJmApi()),
+          jmBootstrapProvider.overrideWith((ref) => Completer<JmApi>().future),
+          albumDetailProvider('100').overrideWith((ref) => detail.future),
+          albumCommentsProvider.overrideWith(_StubComments.new),
+        ],
+        child:
+            MaterialApp.router(routerConfig: router, theme: AppTheme.light()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final source = find.byType(Hero).last;
+    final start = tester.getRect(source);
+    final tag = tester.widget<Hero>(source).tag;
+    expect(tag, isNot(tester.widget<Hero>(find.byType(Hero).first).tag));
+    await tester.tap(source);
+    await tester.pump();
+    await tester.pump();
+    final flight = find.byKey(const ValueKey('cover-flight'));
+    expect(tester.getRect(flight), start);
+    await tester.pump(const Duration(milliseconds: 110));
+    final halfway = tester.getRect(flight);
+    expect(halfway.left, inExclusiveRange(16, start.left));
+    expect(halfway.width, inExclusiveRange(96, start.width));
+    expect(
+      find.descendant(
+        of: find.byType(AlbumPage),
+        matching: find.text('列表标题'),
+      ),
+      findsOneWidget,
+    );
+    detail.complete(
+      const JmAlbumDetail(
+        id: '100',
+        title: '详情标题',
+        totalPages: 88,
+        totalViews: 12500,
+        chapters: [JmChapterRef(id: '101', sort: 1, title: '第一话')],
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(tester.getRect(flight), halfway);
+    await tester.pump(const Duration(milliseconds: 230));
+    expect(find.text('详情标题'), findsOneWidget);
+    expect(find.text('88'), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.text('88'), findsOneWidget);
+    expect(find.text('1.3万'), findsOneWidget);
+    expect(flight, findsNothing);
+    expect(tester.widget<Hero>(find.byType(Hero)).tag, tag);
+    expect(tester.getSize(find.byType(Hero)), const Size(96, 128));
+    router.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getRect(flight).left, inExclusiveRange(16, start.left));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(source), start);
   });
 
   testWidgets('详情未返回时已经开始加载首批评论', (tester) async {

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/ui/cover_transition.dart';
 import '../../../core/ui/glass/app_glass.dart';
 import '../../../data/models/home_feed.dart';
 import '../../../data/models/jm_album_summary.dart';
@@ -109,7 +110,9 @@ class _HeroBannerState extends State<HeroBanner> {
     _timer?.cancel();
     if (widget.banners.length <= 1) return;
     _timer = Timer.periodic(_interval, (_) {
-      if (!mounted || !_controller.hasClients) return;
+      if (!mounted || !_controller.hasClients || !TickerMode.of(context)) {
+        return;
+      }
       final next = (_index + 1) % widget.banners.length;
       _controller.animateToPage(
         next,
@@ -145,60 +148,66 @@ class _HeroBannerState extends State<HeroBanner> {
               final banner = widget.banners[index];
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: GestureDetector(
-                  onTap: () => widget.onTap?.call(banner.album),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppColors.radiusCover),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: <Widget>[
-                        CoverImage(
-                          albumId: banner.album.id,
-                          radius: 0,
-                          fit: BoxFit.cover,
-                        ),
-                        const DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: <Color>[
-                                Color(0x00000000),
-                                Color(0x00000000),
-                                Color(0xCC000000),
-                              ],
-                              stops: <double>[0, 0.45, 1],
+                child: CoverLink(
+                  location: '/album/${banner.album.id}',
+                  title: banner.album.displayTitle,
+                  author: banner.album.displayAuthor,
+                  radius: BorderRadius.circular(AppColors.radiusCover),
+                  image: CoverImage(albumId: banner.album.id, radius: 0),
+                  builder: (image, open) => GestureDetector(
+                    onTap: widget.onTap == null
+                        ? open
+                        : () => widget.onTap!(banner.album),
+                    child: ClipRRect(
+                      borderRadius:
+                          BorderRadius.circular(AppColors.radiusCover),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: <Widget>[
+                          image,
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: <Color>[
+                                  Color(0x00000000),
+                                  Color(0x00000000),
+                                  Color(0xCC000000),
+                                ],
+                                stops: <double>[0, 0.45, 1],
+                              ),
                             ),
                           ),
-                        ),
-                        Positioned(
-                          left: 16,
-                          right: 16,
-                          bottom: showDots
-                              ? dotsBottom + _PageDots.height + titleGap
-                              : 14,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              if (banner.moduleTitle.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child:
-                                      _ModuleBadge(title: banner.moduleTitle),
+                          Positioned(
+                            left: 16,
+                            right: 16,
+                            bottom: showDots
+                                ? dotsBottom + _PageDots.height + titleGap
+                                : 14,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                if (banner.moduleTitle.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child:
+                                        _ModuleBadge(title: banner.moduleTitle),
+                                  ),
+                                Text(
+                                  banner.album.displayTitle,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.sectionTitle.copyWith(
+                                    color: Colors.white,
+                                  ),
                                 ),
-                              Text(
-                                banner.album.displayTitle,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.sectionTitle.copyWith(
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

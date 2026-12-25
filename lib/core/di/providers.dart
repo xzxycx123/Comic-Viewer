@@ -214,12 +214,18 @@ final _pixivApiProvider = Provider<PixivApiClient>((ref) {
 });
 
 final pixivImageMirrorProvider = Provider<PixivImageMirror>(
-  (ref) => PixivImageMirror(ref.watch(_pixivApiProvider)),
+  (ref) => PixivImageMirror(
+    ref.watch(_pixivApiProvider),
+    thumbnailLimit: AppConfig.lowEnd ? 4 : 8,
+  ),
 );
 
 final _pixivMetadataCooldown = Provider<Map<Uri, DateTime>>((ref) => {});
-final pixivImageCacheProvider =
-    Provider<PixivImageCache>((ref) => PixivImageCache());
+final pixivImageCacheProvider = Provider<PixivImageCache>(
+  (ref) => PixivImageCache(
+    memoryLimit: (AppConfig.lowEnd ? 8 : 24) * 1024 * 1024,
+  ),
+);
 
 final Provider<PixivRepository> pixivRepositoryProvider =
     Provider<PixivRepository>((ref) {

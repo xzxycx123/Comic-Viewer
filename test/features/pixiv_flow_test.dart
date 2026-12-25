@@ -10,12 +10,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:jm_comic/app.dart';
+import 'package:jm_comic/core/config/app_config.dart';
 import 'package:jm_comic/core/di/providers.dart';
 import 'package:jm_comic/core/router/app_router.dart';
 import 'package:jm_comic/core/theme/app_colors.dart';
 import 'package:jm_comic/core/ui/app_toast.dart';
 import 'package:jm_comic/core/ui/glass/app_glass.dart'
-    show AppSettingsTile, AppSwitch;
+    show AppGlassTheme, AppSettingsTile, AppSwitch;
 import 'package:jm_comic/data/local/download_store.dart';
 import 'package:jm_comic/data/local/settings_store.dart';
 import 'package:jm_comic/data/local/progress_store.dart';
@@ -281,6 +282,48 @@ void main() {
     );
   });
 
+  for (final style in AppInterfaceStyle.values) {
+    testWidgets('$style Pixiv 首页嵌套导航的封面往返共享，落点为详情封面', (tester) async {
+      final container = await _pumpApp(tester, _PixivRepository(), style);
+      final router = container.read(goRouterProvider)..go('/pixiv');
+      await tester.pumpAndSettle();
+      final source = find.byType(PixivImage).first;
+      final start = tester.getRect(source);
+      void expectSquarePages() {
+        final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+        final clips = find.byType(ClipRSuperellipse);
+        for (final element in clips.evaluate()) {
+          if (element.size == screen) {
+            final clip = element.widget as ClipRSuperellipse;
+            expect(clip.clipBehavior, Clip.none);
+          }
+        }
+      }
+
+      await tester.tap(source);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      final flight = find.byKey(const ValueKey('cover-flight'));
+      expect(flight, findsOneWidget);
+      expect(tester.getRect(flight).width, inExclusiveRange(96, start.width));
+      expectSquarePages();
+      await tester.pumpAndSettle();
+      final hero = find.descendant(
+        of: find.byType(PixivDetailPage),
+        matching: find.byType(Hero),
+      );
+      expect(tester.getSize(hero), const Size(96, 128));
+      router.pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(flight, findsOneWidget);
+      expectSquarePages();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(source), start);
+      expect(flight, findsNothing);
+    });
+  }
+
   testWidgets('Material 长按作品时抽屉覆盖 Dock，末项可点', (tester) async {
     final container =
         await _pumpApp(tester, _PixivRepository(), AppInterfaceStyle.metal);
@@ -295,6 +338,32 @@ void main() {
     expect(find.text('保存首图').hitTestable(), findsOneWidget);
     expect(dock, findsNothing);
     await tester.tap(find.text('查看详情'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PixivDetailPage), findsOneWidget);
+  });
+
+  testWidgets('低配模式跳过后台预取，进入发现页后按需加载一次', (tester) async {
+    AppConfig.lowEnd = true;
+    addTearDown(() => AppConfig.lowEnd = false);
+    final repository = _PixivRepository();
+    final container =
+        await _pumpApp(tester, repository, AppInterfaceStyle.liquidGlass);
+    expect(repository.rankCalls, isEmpty);
+    container.read(goRouterProvider).go('/pixiv');
+    await tester.pumpAndSettle();
+    expect(repository.rankCalls, [(PixivRankPeriod.daily, 1)]);
+    expect(find.text('作品 31'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('rankPicker')));
+    await tester.pumpAndSettle();
+    expect(find.text('本周排行'), findsOneWidget);
+    expect(AppGlassTheme.overlayQuality, GlassQuality.minimal);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('本周排行'), findsNothing);
+    await tester.tap(find.byType(PixivImage).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(find.byKey(const ValueKey('cover-flight')), findsNothing);
     await tester.pumpAndSettle();
     expect(find.byType(PixivDetailPage), findsOneWidget);
   });
@@ -793,6 +862,10 @@ void main() {
     await tester.pumpAndSettle();
 
     final rank = find.byKey(const ValueKey('rankPicker'));
+    expect(
+      find.ancestor(of: rank, matching: find.byType(GlassPopover)),
+      findsOneWidget,
+    );
     expect(tester.getCenter(rank).dy, tester.getCenter(find.text('发现')).dy);
     await tester.tap(rank);
     await tester.pumpAndSettle();

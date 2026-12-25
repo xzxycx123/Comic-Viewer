@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ItemExtentBuilder;
+import 'package:flutter/rendering.dart'
+    show ItemExtentBuilder, RenderSliverList, SliverGeometry;
 
 /// 上下滚动（条漫模式）：纵向连续拼页，按滚动比例估算当前页。
 class ScrollReaderView extends StatelessWidget {
@@ -73,15 +74,69 @@ class ScrollReaderView extends StatelessWidget {
   Widget build(BuildContext context) {
     return NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
-      child: ListView.builder(
+      child: _ReaderList(
         controller: controller,
         itemCount: itemCount ?? total,
         itemExtent: itemExtent,
         itemExtentBuilder: itemExtentBuilder,
         padding: padding,
         physics: physics ?? const ClampingScrollPhysics(),
-        itemBuilder: (context, index) => itemBuilder(context, index),
+        itemBuilder: itemBuilder,
       ),
     );
+  }
+}
+
+class _ReaderList extends ListView {
+  _ReaderList({
+    required super.controller,
+    required super.itemCount,
+    required super.itemExtent,
+    required super.itemExtentBuilder,
+    required super.padding,
+    required super.physics,
+    required super.itemBuilder,
+  }) : super.builder();
+
+  @override
+  Widget buildChildLayout(BuildContext context) {
+    if (itemExtent != null || itemExtentBuilder != null) {
+      return super.buildChildLayout(context);
+    }
+    return _AnchoredSliverList(delegate: childrenDelegate);
+  }
+}
+
+class _AnchoredSliverList extends SliverList {
+  const _AnchoredSliverList({required super.delegate});
+
+  @override
+  RenderSliverList createRenderObject(BuildContext context) =>
+      _RenderAnchoredList(childManager: context as SliverMultiBoxAdaptorElement);
+}
+
+class _RenderAnchoredList extends RenderSliverList {
+  _RenderAnchoredList({required super.childManager});
+
+  @override
+  void performLayout() {
+    // 先测量视口上方仍在缓存区的页。直接布局整个列表可能会让变高的
+    // 图片挤走当前页，导致当前页在计算补偿前就已被回收。
+    final box = constraints.asBoxConstraints();
+    var delta = 0.0;
+    for (var child = firstChild; child != null; child = childAfter(child)) {
+      final top = childScrollOffset(child);
+      if (top == null || !child.hasSize) break;
+      final oldHeight = child.size.height;
+      if (top + oldHeight > constraints.scrollOffset) break;
+      child.layout(box, parentUsesSize: true);
+      delta += child.size.height - oldHeight;
+    }
+    if (delta != 0) {
+      // 由视口在同一帧修正并重新布局，保留拖动及惯性滚动。
+      geometry = SliverGeometry(scrollOffsetCorrection: delta);
+      return;
+    }
+    super.performLayout();
   }
 }

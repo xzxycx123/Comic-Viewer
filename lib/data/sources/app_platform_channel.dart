@@ -14,6 +14,16 @@ class AppPlatformChannel {
 
   final MethodChannel _channel;
 
+  Future<bool> isLowEndDevice() async {
+    try {
+      return await _channel.invokeMethod<bool>('isLowEndDevice') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   static const pixivViewerSettingsUrl =
       'https://pxve.cc/setting/contents_display';
 

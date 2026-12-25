@@ -26,6 +26,7 @@ import '../../features/reader/reader_page.dart';
 import '../../features/search/search_page.dart';
 import '../../features/search/search_providers.dart' as search;
 import '../../features/shell/shell_page.dart';
+import '../ui/cover_transition.dart';
 import 'app_exit_guard.dart';
 
 /// 全局路由表：三个常驻分支及覆盖底栏的详情、搜索和阅读页面。
@@ -185,8 +186,9 @@ final Provider<GoRouter> goRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/pixiv/artwork/:id',
-        builder: (context, state) => PixivDetailPage(
-          id: state.pathParameters['id'] ?? '',
+        pageBuilder: (context, state) => coverDetailPage(
+          state,
+          PixivDetailPage(id: state.pathParameters['id'] ?? ''),
         ),
         routes: [
           GoRoute(
@@ -219,8 +221,9 @@ final Provider<GoRouter> goRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/album/:albumId',
-        builder: (context, state) => AlbumPage(
-          albumId: state.pathParameters['albumId'] ?? '',
+        pageBuilder: (context, state) => coverDetailPage(
+          state,
+          AlbumPage(albumId: state.pathParameters['albumId'] ?? ''),
         ),
       ),
       GoRoute(

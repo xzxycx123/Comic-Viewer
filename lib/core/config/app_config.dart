@@ -1,5 +1,8 @@
 /// 全局可调参数（并发、分页、缓存、图片上限）。
 abstract final class AppConfig {
+  // Initialized once before runApp from Android's memory classification.
+  static bool lowEnd = false;
+
   /// 应用展示名 / 关于页版本前缀，实际版本号来自 pubspec（运行时优先读
   /// `PackageManager.versionName`，见 `UpdateRepository.resolveInstalledVersion`）。
   static const String appName = 'ComicViewer';
@@ -7,7 +10,7 @@ abstract final class AppConfig {
   static const String authorUrl = 'https://space.bilibili.com/1439379986';
   static const String jmUrl = 'https://18comic.vip/';
   static const String pixivUrl = 'https://www.pixiv.net/';
-  static const String appVersion = '1.0.0';
+  static const String appVersion = '1.0.1';
 
   /// 自动更新：发布页与取数地址（只用这一个仓库，见 docs/AUTO_UPDATE.md）。
   static const String releaseOwner = 'xzxycx123';

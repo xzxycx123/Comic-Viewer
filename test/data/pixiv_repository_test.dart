@@ -508,6 +508,51 @@ void main() {
     expect(adapter.requests.last.uri.host, 'www.pixiv.net');
   });
 
+  test('自动线路在空榜和网关故障后重试此前冷却的官网，单条失败不影响其他作品', () async {
+    final adapter = _PixivAdapter((request) {
+      if (request.uri.host == 'api.cocomi.eu.org') {
+        return _rawJson({'illusts': []});
+      }
+      if (request.uri.host == 'api.pxve.cc') {
+        return ResponseBody.fromString('', 503);
+      }
+      if (request.uri.path == '/ranking.php') {
+        return _rawJson({
+          'contents': [
+            for (final id in [10, 11])
+              {
+                'illust_id': id,
+                'url': _image('$id', 0),
+                'is_masked': false,
+                'tags': ['插画'],
+                'illust_content_type': {
+                  'sexual': 0,
+                  'grotesque': false,
+                  'violent': false,
+                },
+              },
+          ],
+        });
+      }
+      if (request.uri.path.endsWith('/10')) {
+        return ResponseBody.fromString('', 403);
+      }
+      return _json(_artwork('11', 1));
+    });
+    final dio = Dio()..httpClientAdapter = adapter;
+    addTearDown(dio.close);
+    final repo = PixivRepository(
+      PixivApiClient(dio),
+      source: PixivApiSource.auto,
+      metadataCooldown: {
+        Uri.https('www.pixiv.net', ''):
+            DateTime.now().add(const Duration(seconds: 30)),
+      },
+    );
+    final result = await repo.ranking(PixivRankPeriod.daily, 1);
+    expect(result.items.single.id, '11');
+  });
+
   test('官网榜单核对作品安全分级和标签后才返回缩略图任务', () async {
     Map<String, Object?> row(int id) => {
           'illust_id': id,

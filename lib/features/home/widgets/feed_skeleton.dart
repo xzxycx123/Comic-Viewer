@@ -28,7 +28,17 @@ class _ShimmerBoxState extends State<ShimmerBox>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1200),
-  )..repeat();
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppGlassTheme.lowEnd || MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -44,6 +54,15 @@ class _ShimmerBoxState extends State<ShimmerBox>
         scheme.surfaceContainerHigh.withValues(alpha: glass ? 0.7 : 1);
     final highlight =
         scheme.surfaceContainer.withValues(alpha: glass ? 0.4 : 1);
+    final box = Container(
+      width: widget.width,
+      height: widget.height,
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(widget.radius),
+      ),
+    );
+    if (!_controller.isAnimating) return box;
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
@@ -65,14 +84,7 @@ class _ShimmerBoxState extends State<ShimmerBox>
           child: child,
         );
       },
-      child: Container(
-        width: widget.width,
-        height: widget.height,
-        decoration: BoxDecoration(
-          color: surface,
-          borderRadius: BorderRadius.circular(widget.radius),
-        ),
-      ),
+      child: box,
     );
   }
 }

@@ -162,7 +162,6 @@ class _CollectPageState extends ConsumerState<CollectPage> {
                         children: <Widget>[
                           LikesAlbumCard(
                             album: item.toSummary(),
-                            onTap: () => context.push('/album/${item.albumId}'),
                             onLongPress: () => _showItemMenu(item),
                           ),
                           if (item.hasUpdate)

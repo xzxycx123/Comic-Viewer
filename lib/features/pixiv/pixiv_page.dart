@@ -10,6 +10,7 @@ import '../../core/icons/app_icons.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/ui/app_toast.dart';
+import '../../core/ui/cover_transition.dart';
 import '../../core/ui/glass/app_glass.dart';
 import '../../data/local/settings_store.dart';
 import '../../data/models/pixiv_artwork.dart';
@@ -116,7 +117,8 @@ class _PixivPageState extends ConsumerState<PixivPage> {
     unawaited(
       ref.read(pixivSearchProvider.notifier).discover(
             period,
-            usePreview: TickerMode.of(context) &&
+            usePreview: !AppGlassTheme.lowEnd &&
+                TickerMode.of(context) &&
                 (period == PixivRankPeriod.daily ||
                     _shortcuts(level).contains(period) ||
                     period == PixivRankPeriod.weeklyR18),
@@ -164,24 +166,64 @@ class _PixivPageState extends ConsumerState<PixivPage> {
 
   bool _showPeriods = false;
 
-  Widget _rankPicker(BuildContext context, PixivRankPeriod period) =>
-      AppButton.text(
-        key: const ValueKey('rankPicker'),
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        onPressed: () => setState(() => _showPeriods = !_showPeriods),
-        child: _RankLabel(period.label),
-      );
+  Widget _rankPicker(
+    BuildContext context,
+    PixivRankPeriod period,
+    PixivContentLevel level,
+  ) {
+    Widget trigger(VoidCallback open) => AppButton.text(
+          key: const ValueKey('rankPicker'),
+          height: 30,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          onPressed: open,
+          child: _RankLabel(period.label),
+        );
+    if (!context.isLiquidGlass) {
+      return trigger(() => setState(() => _showPeriods = !_showPeriods));
+    }
+    final options = PixivRankPeriod.values.where((p) => p.availableFor(level));
+    return AppGlassPopover(
+      key: ValueKey(level),
+      height: options.length * 48.0 + 16,
+      triggerBuilder: (_, open) => trigger(open),
+      contentBuilder: (context, close) => Material(
+        type: MaterialType.transparency,
+        child: ListView(
+          primary: false,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          children: [
+            for (final option in options)
+              ListTile(
+                key: ValueKey(option),
+                minTileHeight: 48,
+                dense: true,
+                selected: option == period,
+                title: Text(option.label, style: AppTypography.caption),
+                trailing: option == period
+                    ? const SvgIcon(AppIcons.check, size: 18)
+                    : null,
+                onTap: () {
+                  close();
+                  if (option != period) _discover(option);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(pixivSearchProvider);
     final level = ref.watch(settingsProvider.select((s) => s.pixivContent));
-    if (widget.query == null) {
+    if (!AppGlassTheme.lowEnd && widget.query == null) {
       // Keep the home warm-up alive across navigation and search overlays.
       ref.watch(pixivRankPreviewProvider(PixivRankPeriod.daily));
     }
-    if (widget.query == null && TickerMode.of(context)) {
+    if (!AppGlassTheme.lowEnd &&
+        widget.query == null &&
+        TickerMode.of(context)) {
       final current = state.period ?? _period;
       for (final rank in [
         ..._shortcuts(level),
@@ -383,7 +425,6 @@ class _PixivPageState extends ConsumerState<PixivPage> {
           key: ValueKey(item.id),
           item: item,
           coverRatio: coverRatio,
-          onTap: () => _openArtwork(item.id),
           onAuthor: item.authorId == null
               ? null
               : () => _searchAuthor(item.author, item.authorId!),
@@ -428,12 +469,12 @@ class _PixivPageState extends ConsumerState<PixivPage> {
                       const Expanded(
                         child: Text('发现', style: AppTypography.sectionTitle),
                       ),
-                      _rankPicker(context, period),
+                      _rankPicker(context, period, level),
                     ],
                   ),
           ),
         ),
-        if (period != null)
+        if (period != null && !context.isLiquidGlass)
           SliverToBoxAdapter(
             child: InlineOptions(
               expanded: _showPeriods,
@@ -573,7 +614,7 @@ class _PixivPageState extends ConsumerState<PixivPage> {
                       final type = PixivArtworkType.values[index];
                       if (_type != type) setState(() => _type = type);
                     },
-                    quality: GlassQuality.premium,
+                    quality: AppGlassTheme.dockIndicatorQuality,
                   )
                 : AppSegmentedControl<PixivArtworkType>(
                     segments: [
@@ -676,7 +717,6 @@ class _ResultTile extends StatelessWidget {
     super.key,
     required this.item,
     required this.coverRatio,
-    required this.onTap,
     required this.onSave,
     this.onAuthor,
     this.onTag,
@@ -684,7 +724,6 @@ class _ResultTile extends StatelessWidget {
 
   final PixivSearchHit item;
   final double coverRatio;
-  final VoidCallback onTap;
   final VoidCallback onSave;
   final VoidCallback? onAuthor;
   final VoidCallback? onTag;
@@ -703,8 +742,25 @@ class _ResultTile extends StatelessWidget {
     }
   }
 
+  Widget _preview() => PixivImage(
+        uri: item.thumbnail,
+        fit: BoxFit.cover,
+        cacheWidth: AppGlassTheme.lowEnd ? 320 : 480,
+      );
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => CoverLink(
+        location: '/pixiv/artwork/${item.id}',
+        title: item.title,
+        author: item.author,
+        image: _preview(),
+        radius: const BorderRadius.vertical(
+          top: Radius.circular(AppColors.radiusCard),
+        ),
+        builder: (image, open) => _buildCard(context, image, open),
+      );
+
+  Widget _buildCard(BuildContext context, Widget image, VoidCallback onTap) {
     final scheme = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(AppColors.radiusCard);
     final actions = [
@@ -714,11 +770,6 @@ class _ResultTile extends StatelessWidget {
       ('复制作品链接', AppIcons.share, () => unawaited(_copy(context))),
       ('保存首图', AppIcons.download, onSave),
     ];
-    Widget preview() => PixivImage(
-          uri: item.thumbnail,
-          fit: BoxFit.cover,
-          cacheWidth: 480,
-        );
     final card = AppSurface(
       borderRadius: radius,
       onTap: onTap,
@@ -734,7 +785,7 @@ class _ResultTile extends StatelessWidget {
                 children: [
                   ColoredBox(
                     color: scheme.surfaceContainerHigh,
-                    child: preview(),
+                    child: image,
                   ),
                   if (item.rating != PixivContentLevel.allAges)
                     PositionedDirectional(
@@ -814,7 +865,7 @@ class _ResultTile extends StatelessWidget {
         quality: AppGlassTheme.overlayQuality,
         settings: theme.overlay,
         rowBorderRadius: AppColors.radiusCard,
-        previewBuilder: (_) => preview(),
+        previewBuilder: (_) => _preview(),
         actions: [
           for (final (label, icon, run) in actions)
             GlassContextMenuAction(

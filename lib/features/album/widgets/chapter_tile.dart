@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/ui/cover_transition.dart';
 import '../../../core/ui/glass/app_glass.dart';
 import '../../../data/models/jm_chapter.dart';
 
@@ -103,7 +104,7 @@ class StatRow extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(
+                  DetailCount(
                     item.value,
                     style: AppTypography.bodyStrong
                         .copyWith(color: scheme.onSurface),

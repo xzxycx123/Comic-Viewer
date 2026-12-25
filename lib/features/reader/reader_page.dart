@@ -1469,6 +1469,11 @@ class _ReaderViewState extends ConsumerState<ReaderView>
           bytes,
           fit: BoxFit.contain,
           gaplessPlayback: true,
+          // 解码期间保留占位，避免图片首帧到达前页面先收缩到零高。
+          frameBuilder: endExtent == null || !_isOnline
+              ? null
+              : (_, child, frame, __) =>
+                  frame == null ? const SizedBox(height: _loadingSize) : child,
         ),
       );
     }
@@ -1502,16 +1507,18 @@ class _ReaderViewState extends ConsumerState<ReaderView>
     }
     return const Center(
       child: SizedBox(
-        width: 24,
-        height: 24,
+        width: _loadingSize,
+        height: _loadingSize,
         child: AppProgressIndicator.circular(
-          size: 24,
+          size: _loadingSize,
           strokeWidth: 2.4,
           color: AppColors.readerInk,
         ),
       ),
     );
   }
+
+  static const double _loadingSize = 24;
 }
 
 /// 单页缩放：双指捏合 1.0–4.0（双击由阅读器统一处理，避免和三分区争手势）。

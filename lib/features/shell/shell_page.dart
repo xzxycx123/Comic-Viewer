@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_glass_theme.dart';
 import '../../core/theme/interface_style_scope.dart';
 import '../../core/ui/glass/app_glass_page.dart';
 import '../../data/local/settings_store.dart';
@@ -32,7 +33,7 @@ class _ShellPageState extends ConsumerState<ShellPage> {
     final navigationShell = widget.navigationShell;
     final jm = ref.watch(settingsProvider.select((s) => s.jmEnabled));
     final pixiv = ref.watch(settingsProvider.select((s) => s.pixivEnabled));
-    if (pixiv && navigationShell.currentIndex == 0) {
+    if (pixiv && !AppGlassTheme.lowEnd && navigationShell.currentIndex == 0) {
       ref.watch(pixivRankPreviewProvider(PixivRankPeriod.daily));
     }
     // 启动即检查新版本（开关在设置页，检查结果进 updateCheckProvider）。

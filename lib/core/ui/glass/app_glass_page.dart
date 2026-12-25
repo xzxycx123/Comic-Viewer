@@ -50,6 +50,8 @@ class _AppGlassPageState extends State<AppGlassPage> {
         );
       }
       return GlassScaffold(
+        // Custom cover routes bypass the theme's page transition builder.
+        transitionCornerRadius: 0,
         body: Material(type: MaterialType.transparency, child: body),
         appBar: widget.appBar,
         bottomBar: hasBottomBar

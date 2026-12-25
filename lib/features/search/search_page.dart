@@ -275,8 +275,6 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                             onLoadMore: () => ref
                                 .read(searchControllerProvider.notifier)
                                 .loadMore(),
-                            onTap: (album) =>
-                                context.push('/album/${album.id}'),
                           ),
                         ),
                       ],

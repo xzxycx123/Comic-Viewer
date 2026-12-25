@@ -41,6 +41,7 @@ class GlassNavBar extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppColors.radiusPill),
           child: BackdropFilter(
+            enabled: !AppGlassTheme.lowEnd,
             filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
             child: Container(
               height: 64,

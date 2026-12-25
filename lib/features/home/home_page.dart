@@ -65,8 +65,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
   }
 
-  void _openAlbum(String albumId) => context.push('/album/$albumId');
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -206,10 +204,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 10),
-            child: HeroBanner(
-              banners: feed.banners,
-              onTap: (album) => _openAlbum(album.id),
-            ),
+            child: HeroBanner(banners: feed.banners),
           ),
         ),
       SliverPersistentHeader(
@@ -292,10 +287,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           delegate: SliverChildBuilderDelegate(
             (context, index) {
               final album = feed.grid[index];
-              return LikesAlbumCard(
-                album: album,
-                onTap: () => _openAlbum(album.id),
-              );
+              return LikesAlbumCard(album: album);
             },
             childCount: feed.grid.length,
           ),
@@ -405,7 +397,6 @@ class _HomePageState extends ConsumerState<HomePage> {
                     return LikesAlbumCard(
                       album: album,
                       layout: AlbumCardLayout.rail,
-                      onTap: () => _openAlbum(album.id),
                     );
                   },
                 ),

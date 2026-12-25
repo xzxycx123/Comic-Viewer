@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/icons/app_icons.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/ui/cover_transition.dart';
 import '../../core/ui/glass/app_glass.dart';
 import '../../data/models/pixiv_artwork.dart';
 import '../album/widgets/chapter_tile.dart';
@@ -18,6 +18,9 @@ import 'pixiv_providers.dart';
 import 'pixiv_rating_badge.dart';
 import 'pixiv_reader_page.dart';
 import 'pixiv_save.dart';
+
+double _expandedHeight(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(260).clamp(260, 360);
 
 class PixivDetailPage extends ConsumerWidget {
   const PixivDetailPage({super.key, required this.id});
@@ -29,16 +32,29 @@ class PixivDetailPage extends ConsumerWidget {
     final provider = pixivArtworkProvider(id);
     return ref.watch(provider).when(
           skipLoadingOnRefresh: false,
-          data: (artwork) => _ArtworkContent(id: id, artwork: artwork),
-          loading: () => AppGlassPage(
-            appBar: AppGlassAppBar(
-              leading: _backButton(context),
-              title: _IdBadge(id),
-            ),
+          data: (artwork) =>
+              DetailCascade(child: _ArtworkContent(id: id, artwork: artwork)),
+          loading: () => DetailCoverHeader.loading(
+            context,
+            expandedHeight: _expandedHeight(context),
+            leading: _backButton(context),
+            title: _IdBadge(id),
             body: const Center(
               child: AppProgressIndicator.circular(
                 size: 24,
                 semanticsLabel: '正在加载作品',
+              ),
+            ),
+            fallback: AppGlassPage(
+              appBar: AppGlassAppBar(
+                leading: _backButton(context),
+                title: _IdBadge(id),
+              ),
+              body: const Center(
+                child: AppProgressIndicator.circular(
+                  size: 24,
+                  semanticsLabel: '正在加载作品',
+                ),
               ),
             ),
           ),
@@ -121,17 +137,22 @@ class _ArtworkContentState extends ConsumerState<_ArtworkContent> {
   Widget build(BuildContext context) {
     final artwork = widget.artwork;
     final scheme = Theme.of(context).colorScheme;
-    final cover = artwork.pages.first;
+    final first = artwork.pages.first;
+    final cover = artwork.cover ?? first.thumbnail ?? first.image;
+    final preview = DetailCoverHeader.previewImageOf(context);
     return AppGlassPage(
-      bottomNavigationBar: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-        child: SizedBox(
-          width: double.infinity,
-          child: AppButton.secondary(
-            onPressed: _saving ? null : _save,
-            cornerRadius: AppColors.radiusPill,
-            child: Text(_saving ? '正在保存' : '保存原图'),
+      bottomNavigationBar: DetailStep(
+        index: 3,
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: SizedBox(
+            width: double.infinity,
+            child: AppButton.secondary(
+              onPressed: _saving ? null : _save,
+              cornerRadius: AppColors.radiusPill,
+              child: Text(_saving ? '正在保存' : '保存原图'),
+            ),
           ),
         ),
       ),
@@ -139,8 +160,7 @@ class _ArtworkContentState extends ConsumerState<_ArtworkContent> {
         slivers: [
           SliverAppBar(
             pinned: true,
-            expandedHeight:
-                MediaQuery.textScalerOf(context).scale(260).clamp(260, 360),
+            expandedHeight: _expandedHeight(context),
             titleSpacing: 4,
             title: _IdBadge(widget.id),
             leading: PixivDetailPage._backButton(context),
@@ -150,15 +170,31 @@ class _ArtworkContentState extends ConsumerState<_ArtworkContent> {
               fit: StackFit.expand,
               children: [
                 FlexibleSpaceBar(
-                  background: _CoverHeader(
-                    cover: artwork.cover ?? cover.thumbnail ?? cover.image,
-                    artwork: artwork,
-                    onAuthor: artwork.authorId == null
-                        ? null
-                        : () => _explore(
-                              artwork.author,
-                              authorId: artwork.authorId,
-                            ),
+                  background: DetailCoverHeader(
+                    background: PixivImage(
+                      uri: cover,
+                      fit: BoxFit.cover,
+                      cacheWidth: 160,
+                      showStatus: false,
+                    ),
+                    cover: PixivImage(
+                      uri: cover,
+                      thumbnail:
+                          preview is PixivImage ? preview.uri : first.thumbnail,
+                      fit: BoxFit.cover,
+                      cacheWidth: 480,
+                      color: Colors.white,
+                    ),
+                    title: artwork.title,
+                    author: _AuthorLine(
+                      name: artwork.author,
+                      onTap: artwork.authorId == null
+                          ? null
+                          : () => _explore(
+                                artwork.author,
+                                authorId: artwork.authorId,
+                              ),
+                    ),
                   ),
                 ),
                 const Positioned(
@@ -173,59 +209,64 @@ class _ArtworkContentState extends ConsumerState<_ArtworkContent> {
           SliverPadding(
             padding: const EdgeInsets.all(16),
             sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (artwork.tags.isNotEmpty ||
-                      artwork.rating != PixivContentLevel.allAges) ...[
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (artwork.rating != PixivContentLevel.allAges)
-                          PixivRatingBadge(artwork.rating),
-                        for (final tag in artwork.tags)
-                          if (!RegExp(r'^R-?18G?$', caseSensitive: false)
-                              .hasMatch(tag))
-                            AppChip(
-                              kind: AppChipKind.action,
-                              cornerRadius: AppColors.radiusPill,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 5,
+              child: DetailStep(
+                index: 0,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (artwork.tags.isNotEmpty ||
+                        artwork.rating != PixivContentLevel.allAges) ...[
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (artwork.rating != PixivContentLevel.allAges)
+                            PixivRatingBadge(artwork.rating),
+                          for (final tag in artwork.tags)
+                            if (!RegExp(r'^R-?18G?$', caseSensitive: false)
+                                .hasMatch(tag))
+                              AppChip(
+                                kind: AppChipKind.action,
+                                cornerRadius: AppColors.radiusPill,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 5,
+                                ),
+                                label: Text(
+                                  tag,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.caption,
+                                ),
+                                semanticLabel: '搜索标签 $tag',
+                                onTap: () => _explore(tag),
                               ),
-                              label: Text(
-                                tag,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.caption,
-                              ),
-                              semanticLabel: '搜索标签 $tag',
-                              onTap: () => _explore(tag),
-                            ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-                  StatRow(
-                    items: [
-                      (label: '页数', value: '${artwork.pages.length}'),
-                      if (artwork.bookmarks case final count?)
-                        (label: '收藏', value: '$count'),
-                      if (artwork.views case final count?)
-                        (label: '浏览', value: '$count'),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
                     ],
-                  ),
-                  if (artwork.pages.length > 1) ...[
-                    const SizedBox(height: 18),
-                    Text(
-                      '页面预览',
-                      style: AppTypography.sectionTitle
-                          .copyWith(color: scheme.onSurface),
+                    DetailTrace(
+                      child: StatRow(
+                        items: [
+                          (label: '页数', value: '${artwork.pages.length}'),
+                          if (artwork.bookmarks case final count?)
+                            (label: '收藏', value: '$count'),
+                          if (artwork.views case final count?)
+                            (label: '浏览', value: '$count'),
+                        ],
+                      ),
                     ),
+                    if (artwork.pages.length > 1) ...[
+                      const SizedBox(height: 18),
+                      Text(
+                        '页面预览',
+                        style: AppTypography.sectionTitle
+                            .copyWith(color: scheme.onSurface),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -234,11 +275,14 @@ class _ArtworkContentState extends ConsumerState<_ArtworkContent> {
             sliver: SliverList.separated(
               itemCount: artwork.pages.length,
               separatorBuilder: (context, index) => const SizedBox(height: 12),
-              itemBuilder: (context, index) => _DetailPageImage(
-                page: artwork.pages[index],
-                pageNumber: index + 1,
-                showPageNumber: artwork.pages.length > 1,
-                onTap: () => _read(index + 1),
+              itemBuilder: (context, index) => DetailStep(
+                index: 2 + index,
+                child: _DetailPageImage(
+                  page: artwork.pages[index],
+                  pageNumber: index + 1,
+                  showPageNumber: artwork.pages.length > 1,
+                  onTap: () => _read(index + 1),
+                ),
               ),
             ),
           ),
@@ -390,83 +434,6 @@ class _CollapsedChrome extends StatelessWidget {
           child: SizedBox(height: height),
         ),
       ),
-    );
-  }
-}
-
-class _CoverHeader extends StatelessWidget {
-  const _CoverHeader({
-    required this.cover,
-    required this.artwork,
-    this.onAuthor,
-  });
-
-  final Uri cover;
-  final PixivArtwork artwork;
-  final VoidCallback? onAuthor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ImageFiltered(
-          imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          child: PixivImage(
-            uri: cover,
-            fit: BoxFit.cover,
-            cacheWidth: 160,
-            showStatus: false,
-          ),
-        ),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x66000000), Color(0xEE000000)],
-            ),
-          ),
-        ),
-        Positioned(
-          left: 16,
-          right: 16,
-          bottom: 16,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: 96,
-                  height: 128,
-                  child: PixivImage(
-                    uri: cover,
-                    fit: BoxFit.cover,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      artwork.title,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.title.copyWith(color: Colors.white),
-                    ),
-                    const SizedBox(height: 6),
-                    _AuthorLine(name: artwork.author, onTap: onAuthor),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../config/app_config.dart';
 import 'app_colors.dart';
 
 /// App-specific tints and performance budgets layered on the iOS 27 preset.
 class AppGlassTheme {
   const AppGlassTheme._(this.scheme, this.reduceMotion);
 
-  static const preset = GlassThemeData.ios27();
-  static const scrollQuality = GlassQuality.standard;
-  static const controlQuality = GlassQuality.standard;
-  static const overlayQuality = GlassQuality.premium;
+  static bool get lowEnd => AppConfig.lowEnd;
+  static GlassThemeData get preset =>
+      lowEnd ? const GlassThemeData.classic() : const GlassThemeData.ios27();
+  static GlassQuality get scrollQuality =>
+      lowEnd ? GlassQuality.minimal : GlassQuality.standard;
+  static GlassQuality get controlQuality => scrollQuality;
+  static GlassQuality get overlayQuality =>
+      lowEnd ? GlassQuality.minimal : GlassQuality.premium;
   static const popoverMorphSpeed = MorphSpeed.fast;
   static const popoverBlurRamp = Duration(milliseconds: 200);
   static const popoverBlurCurve = Curves.easeOutCubic;
@@ -20,7 +25,7 @@ class AppGlassTheme {
   /// Dock（`GlassTabBar`）指示器的官方标定值：抬起的指示器透镜用 premium
   /// 档才有真实折射与色散，pinch / 外扩 / glow 决定「放大 + 果冻」的手感。
   /// 只给需要与 Dock 对齐的分段控件复用，其余控件仍用 [controlQuality]。
-  static const dockIndicatorQuality = GlassQuality.premium;
+  static GlassQuality get dockIndicatorQuality => overlayQuality;
   static const double dockIndicatorPinch = .4;
   static const double dockIndicatorGlowRadius = 1.5;
   static const EdgeInsets dockIndicatorExpansion =
@@ -45,7 +50,8 @@ class AppGlassTheme {
   factory AppGlassTheme.of(BuildContext context, {bool reader = false}) =>
       AppGlassTheme._(
         reader ? AppColors.darkScheme : Theme.of(context).colorScheme,
-        GlassAccessibilityData.of(context).reduceMotion ||
+        lowEnd ||
+            GlassAccessibilityData.of(context).reduceMotion ||
             (MediaQuery.maybeDisableAnimationsOf(context) ?? false),
       );
 
@@ -86,7 +92,11 @@ class AppGlassTheme {
     return _base.copyWith(
       glassColor: base.withValues(alpha: strong ? .78 : (isDark ? .52 : .57)),
       bodyMode: strong ? GlassBodyMode.clear : GlassBodyMode.adaptive,
-      blur: strong ? 10 : 6,
+      blur: lowEnd
+          ? 3
+          : strong
+              ? 10
+              : 6,
       thickness: strong ? 20 : 12,
       lightIntensity: enabled ? (strong ? .7 : .46) : .20,
       chromaticAberration: reduceMotion ? 0 : .10,
@@ -96,14 +106,14 @@ class AppGlassTheme {
   LiquidGlassSettings get overlay => _base.copyWith(
         glassColor:
             scheme.surfaceContainer.withValues(alpha: isDark ? .82 : .84),
-        blur: 15,
+        blur: lowEnd ? 5 : 15,
         thickness: 16,
         chromaticAberration: 0,
       );
 
   LiquidGlassSettings get chrome => _base.copyWith(
         glassColor: scheme.surface.withValues(alpha: isDark ? .82 : .76),
-        blur: 9,
+        blur: lowEnd ? 4 : 9,
         thickness: 8,
         chromaticAberration: 0,
       );

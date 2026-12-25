@@ -73,7 +73,8 @@ class PixivRepository {
         .where((route) => !(metadataCooldown?[route]?.isAfter(now) ?? false))
         .toList();
     if (token?.cancelError case final error?) throw error;
-    final routes = ready.isEmpty ? order : ready;
+    // A network switch can make a recently failed route the only usable one.
+    final routes = [...ready, ...order.where((r) => !ready.contains(r))];
     final requests = CancelToken();
     final result = Completer<T>();
     var next = 0;
@@ -92,7 +93,7 @@ class PixivRepository {
         // Web rankings require individual detail checks. Give the compact
         // gateway responses more time before starting that fan-out.
         hedge = Timer(
-          Duration(milliseconds: routes[next] == _official ? 1500 : 160),
+          Duration(milliseconds: routes[next] == _official ? 550 : 160),
           attempt,
         );
       }
@@ -184,6 +185,12 @@ class PixivRepository {
             await _request(() => client.ranking(period, page, token));
         final valid = snapshot == null ? null : <Map>[];
         final result = _appList(response, page, accepted: valid);
+        if (page == 1 &&
+            result.items.isEmpty &&
+            !_viewerOnly &&
+            source == PixivApiSource.auto) {
+          throw PixivFailure.invalidResponse;
+        }
         if (snapshot != null && valid!.isNotEmpty && !token.isCancelled) {
           unawaited(snapshot.save(period, valid, result.nextPage != null));
         }
@@ -256,6 +263,7 @@ class PixivRepository {
         .take(16)
         .toList();
     final items = <PixivSearchHit>[];
+    PixivFailure? detailFailure;
     for (var start = 0; start < candidates.length; start += 4) {
       final batch = await Future.wait(
         candidates.skip(start).take(4).map(
@@ -282,13 +290,21 @@ class PixivRepository {
                   error == PixivFailure.unsupported) {
                 return null;
               }
-              rethrow;
+              if (detailFailure == null || error == PixivFailure.rateLimited) {
+                detailFailure = error;
+              }
+              return null;
             }
           },
         ),
       );
       items.addAll(batch.whereType<PixivSearchHit>());
+      if (detailFailure == PixivFailure.rateLimited ||
+          (detailFailure != null && batch.every((item) => item == null))) {
+        break;
+      }
     }
+    if (items.isEmpty && detailFailure != null) throw detailFailure!;
     final next = _positive(response['next']);
     return PixivSearchPage(
       items: List.unmodifiable(items),
@@ -652,6 +668,8 @@ class PixivRepository {
       return mirror.load(
         uri,
         preferredHost: preferredImageHost,
+        preferOfficial: source == PixivApiSource.official ||
+            (source == PixivApiSource.auto && preferOfficial),
         mirrorsOnly: _viewerOnly,
         cancelToken: cancelToken,
       );

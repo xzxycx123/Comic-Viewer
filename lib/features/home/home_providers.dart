@@ -281,7 +281,9 @@ class HomeFeedNotifier extends AsyncNotifier<HomeFeed> {
 
   /// 首屏优先预取评论，再按间隔拉取分类第一页。
   Future<void> _prewarm(FeedKey origin, HomeFeed feed) async {
-    if (_prewarmed || _warming || feed.categories.isEmpty) return;
+    if (AppConfig.lowEnd || _prewarmed || _warming || feed.categories.isEmpty) {
+      return;
+    }
     final targets = feed.categories
         .where(
           (category) =>
