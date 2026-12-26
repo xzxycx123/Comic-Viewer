@@ -8,9 +8,11 @@ import '../../data/sources/reader_image_store_channel.dart';
 
 /// 一张已经落盘的当页图片。
 class SavedReaderImage {
-  const SavedReaderImage(
-      {required this.name, required this.path, String? displayPath})
-      : displayPath = displayPath ?? path;
+  const SavedReaderImage({
+    required this.name,
+    required this.path,
+    String? displayPath,
+  }) : displayPath = displayPath ?? path;
 
   final String name;
 
@@ -77,7 +79,7 @@ class ReaderImageSaver {
       name: fileName,
       path: file.path,
       displayPath:
-          Platform.isIOS ? '文件 → Comic Viewer → $relative/$fileName' : null,
+          Platform.isIOS ? '「文件」中的 Comic Viewer/$relative/$fileName' : null,
     );
   }
 }

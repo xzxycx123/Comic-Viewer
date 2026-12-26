@@ -213,7 +213,7 @@ class _JmSettingsPageState extends ConsumerState<JmSettingsPage> {
                 icon: AppIcons.folder,
                 title: '默认下载目录',
                 value: defaultTargetPlatform == TargetPlatform.iOS
-                    ? '文件 → Comic Viewer → JMComics'
+                    ? 'Comic Viewer/JMComics'
                     : 'Documents/JMComics',
                 onTap: _showLocation,
               ),

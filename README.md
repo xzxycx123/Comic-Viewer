@@ -1,14 +1,28 @@
-# Comic Viewer · JMComic for Android
+# Comic Viewer · Android / iOS
 
-把 JM 漫画和 Pixiv 插画放在一个 Android 应用里。在线找作品，看到一半退出，下次从阅读历史接着看。想在没网的地方看漫画，也可以提前下载成 PDF。
+把 JM 漫画和 Pixiv 插画放在一个应用里。在线找作品，看到一半退出，下次从阅读历史接着看。想在没网的地方看漫画，也可以提前下载成 PDF。
 
-**当前源码：1.0.0** · Android 10 及以上 · [下载 APK](https://github.com/xzxycx123/JMComic-Flutter-Android/releases/latest) · [反馈问题](https://github.com/xzxycx123/JMComic-Flutter-Android/issues)
+**当前源码 1.0.1** · Android 10+ · iOS 15+ · [下载 APK](https://github.com/xzxycx123/Comic-Viewer/releases/latest) · [iOS 构建记录](https://github.com/xzxycx123/Comic-Viewer/actions/workflows/ios.yml) · [反馈问题](https://github.com/xzxycx123/Comic-Viewer/issues)
 
-## 安装和更新
+## Android 安装和更新
 
 1. 打开 [Releases](https://github.com/xzxycx123/JMComic-Flutter-Android/releases)，在对应版本的 **Assets** 里下载 `.apk`，不用下载 Source code。
 2. 在手机上打开 APK，按系统提示允许本次安装。安装后在桌面找 **Comic Viewer**。
 3. 以后可以在「我的 → 全部设置 → 检查新版本」更新。建议沿用同一来源的安装包，避免签名不同导致无法覆盖安装。
+
+## iOS 构建和安装
+
+GitHub Actions 生成适用于 iPhone 和 iPad 的 **未签名 Release IPA**。它需要用自己的 Apple 签名和相匹配的描述文件重新签名，无法直接点开安装。工作流不需要签名密钥，也不会上传 App Store 或自动发布 Release。
+
+1. 登录 GitHub，打开 [Build iOS](https://github.com/xzxycx123/Comic-Viewer/actions/workflows/ios.yml)，选择目标分支上成功的运行记录。
+2. 在 **Artifacts** 下载 `ComicViewer-iOS-unsigned-序号`，解压得到 `.ipa` 和 `.ipa.sha256`。在 macOS 进入解压目录运行 `shasum -a 256 -c *.ipa.sha256` 检查完整性。
+3. 如需直接从源码安装到自己的设备，在 Mac 上运行 `flutter pub get`，用 Xcode 打开 `ios/Runner.xcworkspace`，为 Runner 选择开发团队和可用的 Bundle Identifier，连接设备后运行。更新时保持签名身份和 Bundle Identifier 一致。
+
+推送到 `main` 或 `codex/ios-*` 分支且修改应用代码、资源、依赖或 iOS 构建文件时会自动编译。推送 `v*` 标签也会触发。工作流进入默认分支后也可在 Actions 中选择 **Run workflow**，手动切换 macOS 运行器。所有运行器都构建 arm64 真机包，产物保留 14 天。
+
+在 Mac 本地复现同一构建时，准备 Flutter 3.50.0、Xcode 26.3 和 CocoaPods，在仓库根目录运行 `bash tools/build_ios.sh`。产物位于 `dist/ios/`。
+
+下载期间请保持应用在前台。导出后，在「文件 → 浏览 → 我的 iPhone（或 iPad）→ Comic Viewer」中打开 `JMComics` 查看 PDF，图片默认保存在 `Pictures/JMComicDownloader`。移走或重命名 PDF 后，应用内原有的下载记录会找不到文件。iOS 版不检查 APK 更新。
 
 ## 实机预览
 
@@ -32,13 +46,13 @@
 
 如果能看到漫画标题却加载不出图片，先到「我的 → JM 设置 → 网络线路」查看图床；如果连列表也打不开，再检查 API 线路。
 
-## 从源码构建
+## 从源码构建 Android
 
 准备好 Git、Flutter（自带 Dart）、64 位 JDK 17 和 Android SDK。用 Android Studio 的 SDK Manager 安装 **Android SDK Platform 36**、Build-Tools 和 Platform-Tools。
 
 ```bash
-git clone https://github.com/xzxycx123/JMComic-Flutter-Android.git
-cd JMComic-Flutter-Android
+git clone https://github.com/xzxycx123/Comic-Viewer.git
+cd Comic-Viewer
 flutter doctor -v
 flutter doctor --android-licenses
 flutter pub get

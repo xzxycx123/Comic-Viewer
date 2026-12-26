@@ -276,10 +276,11 @@ final Provider<SessionRepository> sessionRepositoryProvider =
   ),
 );
 
-final Provider<PdfSink> pdfSinkProvider =
-    Provider<PdfSink>((ref) => defaultTargetPlatform == TargetPlatform.android
-        ? FallbackPdfSink()
-        : FileSystemPdfSink());
+final Provider<PdfSink> pdfSinkProvider = Provider<PdfSink>(
+  (ref) => defaultTargetPlatform == TargetPlatform.android
+      ? FallbackPdfSink()
+      : FileSystemPdfSink(),
+);
 
 /// 内置 PDF 阅读器（Android PdfRenderer / iOS Core Graphics）。
 final Provider<PdfReader> pdfReaderProvider =

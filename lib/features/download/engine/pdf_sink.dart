@@ -95,7 +95,7 @@ class MediaStorePdfSink implements PdfSink {
   }
 }
 
-/// 降级实现：写 app 外部目录 `JMComics/`（不需要任何存储权限）。
+/// iOS 写入 Documents/JMComics，Android 在 MediaStore 不可用时使用应用目录。
 class FileSystemPdfSink implements PdfSink {
   FileSystemPdfSink({Directory? root}) : _root = root;
 
@@ -108,7 +108,8 @@ class FileSystemPdfSink implements PdfSink {
         Platform.isAndroid ? await getExternalStorageDirectory() : null;
     final base = external ?? await getApplicationDocumentsDirectory();
     final dir = Directory(
-        '${base.path}${Platform.pathSeparator}${JmConstants.exportDirName}');
+      '${base.path}${Platform.pathSeparator}${JmConstants.exportDirName}',
+    );
     if (!dir.existsSync()) {
       dir.createSync(recursive: true);
     }
@@ -157,8 +158,9 @@ class FileSystemPdfSink implements PdfSink {
 
   @override
   Future<String> describeLocation() async {
-    if (Platform.isIOS)
-      return '文件 → Comic Viewer → ${JmConstants.exportDirName}';
+    if (Platform.isIOS) {
+      return '「文件」中的 Comic Viewer/${JmConstants.exportDirName}';
+    }
     final dir = await _ensureRoot();
     return dir.path;
   }
