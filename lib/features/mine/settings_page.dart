@@ -105,26 +105,28 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ],
         ),
         const SizedBox(height: 8),
-        const SectionHeader(title: '更新'),
+        SectionHeader(title: supportsApkUpdates ? '更新' : '版本'),
         AppSettingsGroup(
           children: [
-            AppSettingsTile(
-              icon: AppIcons.refresh,
-              title: '自动检查更新',
-              trailing: AppSwitch.adaptive(
-                value: settings.autoUpdateCheck,
-                onChanged: (value) => ref
-                    .read(settingsProvider.notifier)
-                    .setAutoUpdateCheck(value),
+            if (supportsApkUpdates)
+              AppSettingsTile(
+                icon: AppIcons.refresh,
+                title: '自动检查更新',
+                trailing: AppSwitch.adaptive(
+                  value: settings.autoUpdateCheck,
+                  onChanged: (value) => ref
+                      .read(settingsProvider.notifier)
+                      .setAutoUpdateCheck(value),
+                ),
               ),
-            ),
-            AppSettingsTile(
-              icon: AppIcons.download,
-              title: '检查新版本',
-              value: downloading ? '后台下载中…' : update.summary,
-              busy: downloading || update.checking,
-              onTap: _checkUpdate,
-            ),
+            if (supportsApkUpdates)
+              AppSettingsTile(
+                icon: AppIcons.download,
+                title: '检查新版本',
+                value: downloading ? '后台下载中…' : update.summary,
+                busy: downloading || update.checking,
+                onTap: _checkUpdate,
+              ),
             AppSettingsTile(
               icon: AppIcons.check,
               title: '当前版本',
@@ -132,7 +134,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ? update.currentVersion.display
                   : 'v${AppConfig.appVersion}',
             ),
-            if (settings.skippedReleaseTag.isNotEmpty)
+            if (supportsApkUpdates && settings.skippedReleaseTag.isNotEmpty)
               AppSettingsTile(
                 icon: AppIcons.close,
                 title: '已跳过 ${settings.skippedReleaseTag}',
@@ -288,7 +290,9 @@ class _SavePathFieldState extends State<_SavePathField> {
           hintText: defaultSaveImageDir,
           helperText: Platform.isAndroid
               ? '输入以 Pictures、DCIM、Download 或 Documents 开头的路径'
-              : null,
+              : Platform.isIOS
+                  ? '相对于「文件」中 Comic Viewer 的目录'
+                  : null,
           helperMaxLines: 2,
         ),
         onChanged: widget.onChanged,

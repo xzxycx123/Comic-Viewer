@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:hive_ce_flutter/hive_flutter.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/utils/logger.dart';
 
@@ -22,7 +25,11 @@ abstract final class HiveBoxes {
 abstract final class HiveInit {
   /// 幂等：重复调用安全。
   static Future<void> initialize({String? subDir}) async {
-    if (subDir == null) {
+    if (Platform.isIOS && subDir == null) {
+      // Documents 在「文件」中可见，登录会话、收藏和阅读记录留在私有目录。
+      final support = await getApplicationSupportDirectory();
+      Hive.init('${support.path}/hive');
+    } else if (subDir == null) {
       await Hive.initFlutter();
     } else {
       await Hive.initFlutter(subDir);

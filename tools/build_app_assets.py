@@ -1,4 +1,4 @@
-"""把 img/ 下的品牌素材整理成 Flutter 可直接引用的位图，并派生 Android 启动图标 / 启动屏图。
+"""把 img/ 下的品牌素材整理成 Flutter 位图和 Android、iOS 启动资源。
 
 用法（在工程根目录）：
     python tools/build_app_assets.py
@@ -7,11 +7,13 @@
     assets/images/*.png|gif                      Flutter 资产（位图只放这里，图标位仍用 assets/icons/*.svg）
     android/.../mipmap-*/ic_launcher.png         桌面图标（48/72/96/144/192）
     android/.../drawable-nodpi/splash_logo.png   启动屏居中图（256，避免直接引用 mipmap）
+    ios/Runner/Assets.xcassets/                 iPhone、iPad 和启动屏资源
 
 应用图标取自 img/comic_viewer/app_icon.png，JM 首页单独沿用站点标志。
 """
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -114,12 +116,26 @@ def build_launcher_icons() -> None:
     save_image(APP_ICON, splash, square=256)
 
 
+def build_ios_assets() -> None:
+    catalog = ROOT / "ios" / "Runner" / "Assets.xcassets"
+    with Image.open(APP_ICON) as source:
+        icon = source.convert("RGB")
+    for folder in ("AppIcon.appiconset", "LaunchImage.imageset"):
+        target = catalog / folder
+        entries = json.loads((target / "Contents.json").read_text(encoding="utf-8"))
+        for entry in entries["images"]:
+            points = float(entry.get("size", "96x96").split("x")[0])
+            size = round(points * int(entry["scale"][:-1]))
+            icon.resize((size, size), Image.LANCZOS).save(target / entry["filename"])
+
+
 def main() -> int:
     if not IMG.exists():
         print("缺少 img/ 目录", file=sys.stderr)
         return 1
     build_flutter_assets()
     build_launcher_icons()
+    build_ios_assets()
     print("done.")
     return 0
 

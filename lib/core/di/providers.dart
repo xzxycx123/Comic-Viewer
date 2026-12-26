@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -276,15 +277,19 @@ final Provider<SessionRepository> sessionRepositoryProvider =
 );
 
 final Provider<PdfSink> pdfSinkProvider =
-    Provider<PdfSink>((ref) => FallbackPdfSink());
+    Provider<PdfSink>((ref) => defaultTargetPlatform == TargetPlatform.android
+        ? FallbackPdfSink()
+        : FileSystemPdfSink());
 
-/// 内置 PDF 阅读器（Android PdfRenderer 通道）。
+/// 内置 PDF 阅读器（Android PdfRenderer / iOS Core Graphics）。
 final Provider<PdfReader> pdfReaderProvider =
     Provider<PdfReader>((ref) => PdfReaderChannel());
 
 final Provider<DownloadNotificationService> downloadNotificationProvider =
     Provider<DownloadNotificationService>(
-  (ref) => DownloadNotificationService(),
+  (ref) => DownloadNotificationService(
+    enabled: defaultTargetPlatform == TargetPlatform.android,
+  ),
 );
 
 final Provider<DownloadRepository> downloadRepositoryProvider =

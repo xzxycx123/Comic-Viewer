@@ -8,14 +8,16 @@ import '../../data/sources/reader_image_store_channel.dart';
 
 /// 一张已经落盘的当页图片。
 class SavedReaderImage {
-  const SavedReaderImage({required this.name, required this.path});
+  const SavedReaderImage(
+      {required this.name, required this.path, String? displayPath})
+      : displayPath = displayPath ?? path;
 
   final String name;
 
   /// Android 公共存储的相对路径，或其他平台的绝对路径。
   final String path;
 
-  String get displayPath => path;
+  final String displayPath;
 }
 
 /// 阅读器「下载当页图片」的落盘器。
@@ -52,7 +54,10 @@ class ReaderImageSaver {
       const channel = ReaderImageStoreChannel();
       final saved = mimeType == null
           ? await channel.savePng(
-              name: fileName, directory: relative, bytes: bytes,)
+              name: fileName,
+              directory: relative,
+              bytes: bytes,
+            )
           : await channel.saveOriginal(
               name: fileName,
               directory: relative,
@@ -68,7 +73,12 @@ class ReaderImageSaver {
     ).create(recursive: true);
     final file = File('${dir.path}${Platform.pathSeparator}$fileName');
     await file.writeAsBytes(bytes, flush: true);
-    return SavedReaderImage(name: fileName, path: file.path);
+    return SavedReaderImage(
+      name: fileName,
+      path: file.path,
+      displayPath:
+          Platform.isIOS ? '文件 → Comic Viewer → $relative/$fileName' : null,
+    );
   }
 }
 

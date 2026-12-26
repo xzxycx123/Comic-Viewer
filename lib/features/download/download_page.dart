@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -122,6 +123,15 @@ class _DownloadPageState extends ConsumerState<DownloadPage> {
               ),
             ),
             const SizedBox(height: 10),
+            if (defaultTargetPlatform == TargetPlatform.iOS && activeCount > 0)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  '下载期间请保持应用在前台，锁屏或切换应用可能中断下载。',
+                  style: AppTypography.caption
+                      .copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ),
             Expanded(
               child: records.isEmpty
                   ? EmptyState(

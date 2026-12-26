@@ -57,6 +57,9 @@ String normalizeSaveDir(String input) {
   var value = input.trim().replaceAll('\\', '/');
   value = value.replaceAll(RegExp(r'/+'), '/');
   value = value.replaceAll(RegExp(r'^/+|/+$'), '');
+  if (value.split('/').any((part) => part == '.' || part == '..')) {
+    return defaultSaveImageDir;
+  }
   return value.isEmpty ? defaultSaveImageDir : value;
 }
 

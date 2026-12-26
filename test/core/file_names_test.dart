@@ -65,6 +65,8 @@ void main() {
       expect(normalizeSaveDir(r'Pictures\JMComicDownloader'),
           'Pictures/JMComicDownloader',);
       expect(normalizeSaveDir('//a//b//'), 'a/b');
+      expect(normalizeSaveDir('../Library'), defaultSaveImageDir);
+      expect(normalizeSaveDir(r'Pictures\..\..\tmp'), defaultSaveImageDir);
     });
   });
 }

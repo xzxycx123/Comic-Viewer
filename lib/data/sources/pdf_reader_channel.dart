@@ -1,9 +1,7 @@
 
 import 'package:flutter/services.dart';
 
-/// 内置 PDF 阅读器的原生通道（Android `PdfRenderer`）。
-///
-/// 复用已下载的 `content://` PDF：不依赖任何第三方 PDF 插件，也不用外部阅读器。
+/// 内置 PDF 阅读器共用接口，支持 Android content:// 和 iOS file://。
 class PdfDocumentInfo {
   const PdfDocumentInfo({required this.pageCount});
 

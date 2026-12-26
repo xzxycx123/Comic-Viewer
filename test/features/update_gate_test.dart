@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:jm_comic/features/update/update_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import 'package:jm_comic/data/models/app_version.dart';
 import 'package:jm_comic/data/models/release_info.dart';
 import 'package:jm_comic/data/models/release_notes.dart';
 import 'package:jm_comic/data/repositories/update_repository.dart';
+import 'package:jm_comic/features/download/engine/pdf_sink.dart';
 import 'package:jm_comic/features/update/update_gate.dart';
 import 'package:jm_comic/features/update/update_providers.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -207,6 +209,30 @@ void main() {
     expect(find.text('检测到新版本'), findsNothing);
     expect(container.read(updateCheckProvider).release?.tag, 'v0.4.4');
     expect(container.read(updateCheckProvider).phase, UpdatePhase.available);
+  });
+
+  testWidgets('iOS 读取本地版本，跳过 APK 更新并禁用 Android 下载服务', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final repo = _MockUpdateRepository();
+    final installed = AppVersion.tryParse('1.0.1')!;
+    when(() => repo.installedVersion).thenReturn(AppVersion.unknown);
+    when(repo.resolveInstalledVersion).thenAnswer((_) async => installed);
+    final container = ProviderContainer(
+      overrides: [
+        updateRepositoryProvider.overrideWithValue(repo),
+        settingsProvider.overrideWith(_MemorySettings.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      _host(container: container, child: const UpdateGate(child: Text('首页'))),
+    );
+    await tester.pumpAndSettle();
+    expect(container.read(updateCheckProvider).currentVersion, installed);
+    expect(container.read(downloadNotificationProvider).enabled, isFalse);
+    expect(container.read(pdfSinkProvider), isA<FileSystemPdfSink>());
+    verifyNever(() => repo.findNewerThan(any()));
   });
 
   testWidgets('关掉「自动检查更新」后启动不查网络', (tester) async {

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -211,7 +212,9 @@ class _JmSettingsPageState extends ConsumerState<JmSettingsPage> {
               AppSettingsTile(
                 icon: AppIcons.folder,
                 title: '默认下载目录',
-                value: 'Documents/JMComics',
+                value: defaultTargetPlatform == TargetPlatform.iOS
+                    ? '文件 → Comic Viewer → JMComics'
+                    : 'Documents/JMComics',
                 onTap: _showLocation,
               ),
               AppSettingsTile(

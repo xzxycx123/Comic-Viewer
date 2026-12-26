@@ -73,7 +73,8 @@ class MediaStorePdfSink implements PdfSink {
     final locator = result.locator;
     if (locator == null || locator.isEmpty) return false;
     try {
-      final opened = await _channel.invokeMethod<bool>('openPdf', <String, dynamic>{
+      final opened =
+          await _channel.invokeMethod<bool>('openPdf', <String, dynamic>{
         'uri': locator,
       });
       return opened ?? false;
@@ -103,8 +104,11 @@ class FileSystemPdfSink implements PdfSink {
   Future<Directory> _ensureRoot() async {
     final cached = _root;
     if (cached != null && cached.existsSync()) return cached;
-    final base = await getExternalStorageDirectory() ?? await getApplicationDocumentsDirectory();
-    final dir = Directory('${base.path}${Platform.pathSeparator}${JmConstants.exportDirName}');
+    final external =
+        Platform.isAndroid ? await getExternalStorageDirectory() : null;
+    final base = external ?? await getApplicationDocumentsDirectory();
+    final dir = Directory(
+        '${base.path}${Platform.pathSeparator}${JmConstants.exportDirName}');
     if (!dir.existsSync()) {
       dir.createSync(recursive: true);
     }
@@ -132,7 +136,20 @@ class FileSystemPdfSink implements PdfSink {
 
   @override
   Future<bool> open(PdfExportResult result) async {
-    final path = result.path;
+    var path = result.path;
+    final uri = Uri.tryParse(result.uri ?? '');
+    if (uri != null && uri.isScheme('file') && uri.pathSegments.isNotEmpty) {
+      if (Platform.isIOS) {
+        // 安装更新后 iOS 沙盒的绝对路径可能改变。
+        final name = uri.pathSegments.last;
+        if (!name.toLowerCase().endsWith('.pdf') || name.contains('/')) {
+          return false;
+        }
+        path = '${(await _ensureRoot()).path}/$name';
+      } else {
+        path ??= uri.toFilePath();
+      }
+    }
     if (path == null) return false;
     final response = await OpenFilex.open(path);
     return response.type == ResultType.done;
@@ -140,6 +157,8 @@ class FileSystemPdfSink implements PdfSink {
 
   @override
   Future<String> describeLocation() async {
+    if (Platform.isIOS)
+      return '文件 → Comic Viewer → ${JmConstants.exportDirName}';
     final dir = await _ensureRoot();
     return dir.path;
   }

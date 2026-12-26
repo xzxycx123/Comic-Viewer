@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/di/providers.dart';
@@ -8,6 +9,8 @@ import '../../data/repositories/update_repository.dart';
 
 /// 一次检查的结果形态。
 enum UpdatePhase { idle, checking, upToDate, available, failed }
+
+bool get supportsApkUpdates => defaultTargetPlatform == TargetPlatform.android;
 
 /// 「有没有新版本」的快照：设置页 / 我的页 / 启动弹窗共用一份。
 class UpdateCheckState {
@@ -88,6 +91,10 @@ class UpdateCheckNotifier extends Notifier<UpdateCheckState> {
   Future<UpdateCheckState> check() async {
     if (state.checking) return state;
     final current = await _repository.resolveInstalledVersion();
+    if (!supportsApkUpdates) {
+      state = UpdateCheckState(currentVersion: current);
+      return state;
+    }
     state = UpdateCheckState(
       phase: UpdatePhase.checking,
       currentVersion: current,
