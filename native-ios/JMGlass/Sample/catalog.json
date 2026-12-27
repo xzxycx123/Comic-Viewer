@@ -1,0 +1,35 @@
+{
+  "albums": [
+    {
+      "id": "1001", "name": "雾岛来信", "author": "北岸通信社", "slug": "short",
+      "description": "海雾散去前，灯塔收到了一封迟到三十年的信。",
+      "tags": ["海岛", "旅行"], "likes": 325, "total_photos": 5,
+      "series": [
+        {"id": "1102", "sort": "2", "name": "02  灯火"},
+        {"id": 1101, "sort": 1, "name": "01  渡口"}
+      ]
+    },
+    {
+      "id": 1002, "name": "山的背面", "author": ["远山绘社"], "slug": "single",
+      "description": "穿过秋天的山口，寻找风的起点。",
+      "tags": ["徒步", "秋日"], "likes": 718, "total_photos": "3"
+    },
+    {
+      "id": "1003", "name": "蓝调时刻", "author": "观星台", "slug": "another",
+      "description": "一颗星的光，刚好赶上最后一班船。",
+      "tags": ["夜航", "星空"], "likes": 92, "total_photos": 3
+    },
+    {
+      "id": 1004, "name": "风住的地方", "author": "远山绘社", "slug": "short",
+      "description": "在第一片雪花落地之前，给山谷寄去一张明信片。",
+      "tags": ["山谷", "冬日"], "likes": "480", "total_photos": 3
+    }
+  ],
+  "chapters": {
+    "1101": {"id": 1101, "images": ["a1.jpg", "a2.jpg", "a3.jpg"]},
+    "1102": {"id": "1102", "images": ["a4.jpg", "a5.jpg"]},
+    "1002": {"images": ["b1.jpg", "b2.jpg", "b3.jpg"]},
+    "1003": {"images": ["c1.jpg", "c2.jpg", "c3.jpg"]},
+    "1004": {"images": ["d1.jpg", "d2.jpg", "d3.jpg"]}
+  }
+}

@@ -1,0 +1,34 @@
+name: Test native JM Glass
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/native-glass]
+    paths:
+      - 'native-ios/**'
+      - '.github/workflows/native-ios.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  native-ios:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test locally bundled samples and verify unsigned arm64 package
+        run: |
+          if [[ -d /Applications/Xcode_26.3.app ]]; then
+            export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+          fi
+          bash native-ios/build.sh all
+      - uses: actions/upload-artifact@v7
+        with:
+          name: JMGlass-unsigned-${{ github.run_number }}
+          path: native-ios/build/archive.*/JMGlass-unsigned.ipa*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
